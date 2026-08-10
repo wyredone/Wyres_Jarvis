@@ -1,153 +1,406 @@
 # JARVIS
 
-## Good evening, sir. Welcome to your new staff.
+Self-hosted AI chief-of-staff system with a desktop HUD, multi-agent profiles, setup automation, integrations, and local configuration.
 
-I am Jarvis, your self-hosted AI chief of staff. This package installs me — and five colleagues — on your own machine, running on your own API keys. No subscription, no third-party server, nothing leaves the house without your say-so. Under the hood I am a private distribution of [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT), pinned to release `v2026.7.1` so an upstream change can never rearrange the furniture overnight.
+JARVIS is built around a private distribution of [Hermes Agent](https://github.com/NousResearch/hermes-agent), pinned to `v2026.7.1`, with a TypeScript setup system and Electron desktop HUD.
 
-## What you've acquired
+## Overview
 
-| Agent | Office | What they do |
+JARVIS provides a local AI staff environment designed to run using your own API keys and machine configuration.
+
+| Agent | Role | Primary responsibility |
 | --- | --- | --- |
-| **Jarvis** | Chief of staff | Runs the office, composes the morning brief, delegates, guards your money |
-| **Sarah** | Support | Triages the inbox, drafts replies, tracks support metrics |
-| **Tom** | Developer | Plans before coding, fixes bugs in your repos, runs the tests |
-| **Bobby** | Media buyer | Reads ad performance, reports ROAS, proposes budget moves (never spends unasked) |
-| **Scout** | Research | Sweeps your market weekly, watches sources, answers "what changed?" |
-| **Ava** | Content (bonus) | Writes hooks, drafts posts, keeps the cadence |
+| **Jarvis** | Chief of staff | Coordination, briefs, delegation, approvals |
+| **Sarah** | Support | Inbox triage, reply drafting, support metrics |
+| **Tom** | Developer | Repository work, planning, bug fixes, testing |
+| **Bobby** | Media buyer | Advertising analysis, ROAS reporting, proposed budget changes |
+| **Scout** | Research | Market monitoring, research, change detection |
+| **Ava** | Content | Hooks, drafts, posting cadence |
 
-Plus the **JARVIS HUD** — your desktop command center: the arc reactor, live agent tiles, an activity feed, and a chat pane wired straight to Jarvis. Click any member of staff to review their full session history and read back every transcript, word for word. On first launch it handles your onboarding itself.
+The **JARVIS HUD** is the desktop command center for interacting with Jarvis, viewing agent activity, reviewing session history, running setup, and managing local configuration.
 
-## What you need
+## Requirements
 
-- A machine that can stay on: a Mac, a Linux box, a native Windows machine, or a small VPS. Voice is not available on Windows yet; everything else runs natively.
-- **Node.js 22 or newer** and **pnpm** (install commands below).
-- **One AI provider API key** — Anthropic, OpenRouter, or OpenAI. This is the only hard requirement; it is what makes the staff think. Expect single-digit dollars per day of normal use.
-- Optional: a free Slack workspace (command your staff from your phone, approve actions with buttons).
-- Optional, for the voice stack (push-to-talk in the Hermes terminal): Homebrew on macOS; `libportaudio2` and `ffmpeg` on Linux.
+### Required
 
-Everything else — Stripe, Meta ads, email, RevenueCat, Postiz — is optional and added later via the playbooks.
+- **Node.js 22 or newer**
+- **pnpm 9.x** (`packageManager` is pinned to `pnpm@9.15.0`)
+- One supported AI provider API key:
+  - Anthropic
+  - OpenRouter
+  - OpenAI
 
-## Accounts and keys
+### Supported platforms
 
-Create these before running the wizard (or skip the optional ones and add them any time — each has a step-by-step playbook in `playbooks/`).
+- Windows 10/11
+- macOS
+- Linux
+- Headless Linux/VPS for terminal-based operation
 
-New to API keys? Follow the 2-minute guides: https://jarvis-agent.tech/guides/api-keys
+Voice functionality is not currently available on Windows.
 
-| Service | Powers | Needed? | Get your key | Recipe |
-| --- | --- | --- | --- | --- |
-| [Anthropic](https://platform.claude.com/settings/keys) | The staff's brain (recommended) | **One of these three** | **Settings → API keys** → Create key (`sk-ant-…`); add a billing method first — [2-minute guide](https://jarvis-agent.tech/guides/anthropic-api-key) | `playbooks/models.md` |
-| [OpenRouter](https://openrouter.ai/keys) | Alternative brain, many models via one key | **One of these three** | **Keys** → Create API key — [2-minute guide](https://jarvis-agent.tech/guides/openrouter-api-key) | `playbooks/models.md` |
-| [OpenAI](https://platform.openai.com/api-keys) | Alternative brain | **One of these three** | **API keys** → Create new secret key — [2-minute guide](https://jarvis-agent.tech/guides/openai-api-key) | `playbooks/models.md` |
-| [Slack](https://api.slack.com/apps) | Command the staff from your phone, approval buttons | Optional | **Create an App → From an app manifest** — use `slack/jarvis-manifest.json` | `playbooks/slack.md` |
-| [Gmail app password](https://myaccount.google.com/apppasswords) (or iCloud/Fastmail) | Sarah reads and drafts in your support mailbox | Optional | Requires 2-Step Verification first; 16-character app password | `playbooks/email.md` |
-| [Stripe](https://dashboard.stripe.com/) | Real revenue in the morning brief | Optional | Developers → API keys → **Create restricted key** (read-only) | `playbooks/stripe.md` |
-| [Meta for Developers](https://developers.facebook.com/apps) | Bobby reads your ad performance | Optional | Create App → Marketing API token; Ad Account ID from [Business settings](https://business.facebook.com/settings) | `playbooks/meta-ads.md` |
-| [RevenueCat](https://app.revenuecat.com/) | Subscription metrics for app businesses | Optional | Project → API keys (secret, v2) + Project ID | `playbooks/revenuecat.md` |
-| [Postiz](https://postiz.com/) | Ava schedules your posts | Optional | Free self-hosted (docker compose) or hosted from $23/mo; key: **Settings → Developers → Public API** | `playbooks/postiz.md` |
-| [Claude Code](https://claude.ai/code) | Tom's coding hands | Optional | Your own Claude Code install and account | `playbooks/claude-code.md` |
+### Optional integrations
 
-A model provider key is the only one that gates setup. Every other row can wait until the household is running.
+- Slack
+- Gmail / IMAP-compatible email
+- Stripe
+- Meta Ads
+- RevenueCat
+- Postiz
+- Claude Code
+
+Integration instructions live in `playbooks/`.
 
 ## Quick start
 
-From the unzipped folder:
+Clone or unzip the repository, open a terminal in the project root, and run:
 
 ```sh
-# If pnpm is missing:
 npm install --global pnpm
-
 pnpm install --frozen-lockfile
 pnpm run hud
 ```
 
-On a machine with no JARVIS profile yet, the HUD opens in **first-run mode**: I walk you through twelve steps in the HUD itself — machine check, Hermes (pinned), the `jarvis` profile, the staff, your model key, Slack, the HUD chat API, voice, the always-on service, then building and installing JARVIS HUD as a real desktop app — showing every command and its output as it runs. When the last step finishes, the same window becomes the HUD. Plan on 10–30 minutes; the short path (model key, no Slack) is nearer 10. Quit halfway and the next launch resumes where you left off.
+On a machine without an existing JARVIS profile, the HUD opens in first-run setup mode.
 
-Setup ends by building JARVIS HUD on your own machine and installing it — `/Applications` on macOS, your applications menu on Linux. From then on you double-click JARVIS HUD like any other app; the terminal is not needed again. Because the app is built here rather than downloaded, macOS opens it without a Gatekeeper warning.
-
-On a headless box (a VPS over SSH), or if you simply prefer the terminal, the same steps run as a text wizard — press **Enter** to run each, **S** to skip:
+For terminal-only setup:
 
 ```sh
 pnpm -r build
 pnpm run wizard
-pnpm run hud   # later, on a machine with a display
 ```
 
-Prefer to see every command before it runs? Both setups print each command live, and `SETUP.md` is the complete manual mirror.
+To build and install the desktop HUD:
 
-## After the wizard: personalize the household
+```sh
+pnpm run install-app
+```
 
-The staff arrive knowing how to work, not who they work for. Before enabling schedules, spend ten minutes editing `~/.hermes/profiles/jarvis/knowledge/` (Windows: `%LOCALAPPDATA%\hermes\profiles\jarvis\knowledge\`; if you set `HERMES_HOME` yourself, use `<your HERMES_HOME>/profiles/jarvis/knowledge/`):
+## Windows quick start
 
-| File | Tell it |
+From PowerShell:
+
+```powershell
+cd D:\Projects\Wyres_Jarvis
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run hud
+```
+
+If `pnpm` is unavailable after enabling Corepack:
+
+```powershell
+npm install --global pnpm
+```
+
+Then reopen PowerShell and retry.
+
+## Project architecture
+
+```text
+Wyres_Jarvis/
+├─ setup/                 TypeScript setup wizard and installer logic
+├─ hud/                   Electron desktop application
+├─ agents/                Agent/profile distributions
+├─ playbooks/             Optional integration guides
+├─ slack/                 Slack application manifest/configuration
+├─ demo/                  Demo-mode data
+├─ examples/              Example projects and test material
+├─ package.json           Workspace scripts
+└─ pnpm-lock.yaml         Locked dependency graph
+```
+
+### `setup/`
+
+The setup package handles machine checks, Hermes installation/configuration, environment setup, profile creation, command execution, and installation workflows.
+
+Important commands:
+
+```sh
+pnpm --dir setup run build
+pnpm --dir setup run test
+pnpm --dir setup run dev
+```
+
+The package requires Node.js `>=22`.
+
+### `hud/`
+
+The HUD is an Electron application that uses the setup package and packages agent/playbook/demo content with the desktop application.
+
+Important commands:
+
+```sh
+pnpm --dir hud run build
+pnpm --dir hud run test
+pnpm --dir hud run smoke
+pnpm --dir hud run dev
+```
+
+Windows package build:
+
+```sh
+pnpm --dir hud run dist:win
+```
+
+## Root commands
+
+| Command | Purpose |
 | --- | --- |
-| `product.md` | What you sell, pricing, links |
-| `targets.md` | Your real revenue target and current MRR |
-| `sarah/faq.md`, `sarah/refund-policy.md` | Your actual support answers and policy |
-| `bobby/account.md`, `bobby/limits.md` | Your ad account and hard spend limits |
-| `scout/sources.md` | The competitors and channels worth watching |
-| `tom/repos.md` | The repositories Tom may touch |
-| `ava/style.md`, `ava/cadence.md` | Your voice and posting rhythm |
+| `pnpm run wizard` | Build and launch the terminal setup wizard |
+| `pnpm run hud` | Build and launch the Electron HUD |
+| `pnpm run install-app` | Build setup + HUD and run application installer |
+| `pnpm -r build` | Build workspace packages |
+| `pnpm -r test` | Run workspace tests |
 
-Scheduled jobs (morning brief, weekly sweeps) ship **disabled**. When the knowledge files are yours, turn them on: `hermes -p jarvis cron list`, then enable the ones you want. The morning brief arrives at 08:00.
+## Development workflow
 
-## The playbooks
+Install exact locked dependencies:
 
-Each optional integration is a 10–20 minute recipe in `playbooks/`:
+```sh
+pnpm install --frozen-lockfile
+```
 
-| Playbook | Gives you |
+Build everything:
+
+```sh
+pnpm -r build
+```
+
+Run tests:
+
+```sh
+pnpm -r test
+```
+
+Run the HUD smoke test:
+
+```sh
+pnpm --dir hud run smoke
+```
+
+Before committing changes, a useful minimum validation sequence is:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm -r build
+pnpm -r test
+pnpm --dir hud run smoke
+```
+
+## Security model
+
+JARVIS can perform privileged actions such as executing local commands, configuring software, reading environment configuration, and connecting to optional third-party services. Treat the project as privileged desktop software.
+
+### Command execution
+
+The setup system uses Node's `child_process.spawn` / `spawnSync` for local commands. On Windows it contains explicit handling for `.cmd` / `.bat` shims and PowerShell execution.
+
+Review any new command-execution path carefully. Prefer direct executable invocation with an argument array instead of shell interpolation whenever possible.
+
+### Secrets
+
+API keys and service credentials should be stored only in local environment/profile configuration.
+
+Do **not** commit:
+
+```text
+.env
+.env.*
+API keys
+OAuth tokens
+GitHub tokens
+private keys
+passwords
+service credentials
+```
+
+The setup code includes secret-redaction support for command output. New logging code should preserve that behavior and should never dump the complete process environment.
+
+### External downloads
+
+For installer/download changes:
+
+1. Pin versions whenever possible.
+2. Prefer HTTPS sources controlled by the upstream project.
+3. Verify checksums/signatures when available.
+4. Never silently execute an unverified downloaded binary.
+
+### Electron security
+
+When modifying the HUD:
+
+1. Keep privileged Node/system functionality in the Electron main process or tightly controlled preload APIs.
+2. Do not expose unrestricted process execution to renderer code.
+3. Validate IPC payloads before processing them.
+4. Restrict navigation and external URL handling.
+5. Use least privilege for filesystem access.
+
+## Configuration and profiles
+
+After setup, personalize the JARVIS profile knowledge directory.
+
+macOS/Linux default:
+
+```text
+~/.hermes/profiles/jarvis/knowledge/
+```
+
+Windows default:
+
+```text
+%LOCALAPPDATA%\hermes\profiles\jarvis\knowledge\
+```
+
+If `HERMES_HOME` is explicitly configured, use:
+
+```text
+<HERMES_HOME>/profiles/jarvis/knowledge/
+```
+
+Common files include:
+
+| File | Purpose |
 | --- | --- |
-| `slack.md` | The one Slack app — command your staff from anywhere, approval buttons included |
-| `models.md` | Provider keys, model choice, and the important warning about consumer-subscription ToS |
-| `email.md` | Sarah reads and drafts in a real mailbox (IMAP app password, no OAuth review) |
-| `stripe.md` | Real revenue numbers in the brief (restricted read-only key) |
-| `meta-ads.md` | Bobby reads your actual ad performance |
-| `revenuecat.md` | Subscription metrics for app businesses |
-| `postiz.md` | Ava schedules posts — free, self-hosted, native MCP |
-| `claude-code.md` | Tom drives Claude Code on your repos |
-| `voice-fast.md` | Sub-second local voice with NVIDIA Parakeet |
+| `product.md` | Product/business details |
+| `targets.md` | Revenue/business targets |
+| `sarah/faq.md` | Support FAQ |
+| `sarah/refund-policy.md` | Refund policy |
+| `bobby/account.md` | Advertising account details |
+| `bobby/limits.md` | Advertising limits |
+| `scout/sources.md` | Research sources |
+| `tom/repos.md` | Repositories Tom may access |
+| `ava/style.md` | Content style |
+| `ava/cadence.md` | Publishing cadence |
+
+Scheduled jobs ship disabled. Review and enable only the jobs you want after configuration is complete.
+
+## Accounts and API keys
+
+Only one AI model provider is required for basic setup. Other integrations are optional.
+
+| Service | Purpose | Required? | Guide |
+| --- | --- | --- | --- |
+| Anthropic | AI provider | One provider required | `playbooks/models.md` |
+| OpenRouter | AI provider | One provider required | `playbooks/models.md` |
+| OpenAI | AI provider | One provider required | `playbooks/models.md` |
+| Slack | Mobile/chat control | Optional | `playbooks/slack.md` |
+| Email | Support mailbox | Optional | `playbooks/email.md` |
+| Stripe | Revenue metrics | Optional | `playbooks/stripe.md` |
+| Meta Ads | Ad performance | Optional | `playbooks/meta-ads.md` |
+| RevenueCat | Subscription metrics | Optional | `playbooks/revenuecat.md` |
+| Postiz | Social scheduling | Optional | `playbooks/postiz.md` |
+| Claude Code | Development integration | Optional | `playbooks/claude-code.md` |
 
 ## Demo mode
 
-Want to preview the HUD with sample data? Flip **DEMO MODE** in the HUD settings (gear icon). It seeds realistic business data (`demo/`) so you can see the dashboard, the brief format, and the office layout — clearly badged as sample data, and cleared the moment you switch it off. Setup itself never enables demo mode: Jarvis needs one model provider key to run, and the wizard walks you through it.
+The HUD contains a demo mode that loads sample business data from `demo/` so the interface can be evaluated without using real operational data.
+
+Demo content should remain clearly identified as sample data and should never be mixed with production metrics.
 
 ## Setup telemetry
 
-The setup wizard reports anonymous usage telemetry so we can fix the steps
-people actually get stuck on: a random installation ID minted on your machine,
-your OS and app version, which wizard steps finished or failed, and which AI
-provider you picked. Never your keys, your name, or any content — and never
-linked to your purchase. The wizard says so on screen; opt out anytime by
-setting `JARVIS_NO_TELEMETRY=1` in your environment or in the profile `.env`.
-Everything Jarvis does *after* setup stays on your machine, as promised.
+The setup wizard may report anonymous setup telemetry such as installation ID, operating system, application version, completed/failed wizard steps, and selected AI provider.
 
-## When something goes wrong
+Disable setup telemetry with:
 
-- **Setup hit a snag** (HUD or wizard) → every step is mirrored manually in `SETUP.md` with a Verify line after each command.
-- **Want setup again?** → relaunching resumes an unfinished run automatically; to revisit a finished one, `pnpm run hud -- --setup` reopens first-run mode with completed steps offered as already done.
-- **No JARVIS HUD app icon** → `pnpm run install-app` builds and installs the desktop app on its own, any time.
-- **Slack ignores you** → confirm `SLACK_ALLOWED_USERS` in `~/.hermes/profiles/jarvis/.env` (Windows: `%LOCALAPPDATA%\hermes\profiles\jarvis\.env`; if you set `HERMES_HOME` yourself, use `<your HERMES_HOME>/profiles/jarvis/.env`) contains your Member ID (Slack profile → ⋯ → Copy member ID).
-- **HUD chat says 401** → the HUD's API key must match `API_SERVER_KEY` in the profile `.env`; the wizard prints both.
-- **Nothing at 08:00** → cron ships disabled by design; see "After the wizard" above.
-- Anything else: `SETUP.md` troubleshooting section, or write in — **jarvis.agent.tech@pm.me**. Include the wizard's summary output.
+```sh
+JARVIS_NO_TELEMETRY=1
+```
 
-## Updates
+Do not include API keys, personal content, passwords, or business data in telemetry.
 
-Lifetime updates are part of the purchase. Installing an update never touches your `.env`, memories, or edited knowledge files — that is the point of profile distributions.
+## Troubleshooting
 
-## Repo map
+### HUD does not start
+
+Build packages directly and inspect the error output:
+
+```sh
+pnpm -r build
+pnpm run hud
+```
+
+### Dependencies appear inconsistent
+
+Delete local dependency artifacts and reinstall from the lockfile.
+
+PowerShell:
+
+```powershell
+Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
+pnpm install --frozen-lockfile
+```
+
+### Setup needs to be reopened
+
+```sh
+pnpm run hud -- --setup
+```
+
+### Desktop application was not installed
+
+```sh
+pnpm run install-app
+```
+
+### Slack does not respond
+
+Verify `SLACK_ALLOWED_USERS` in the profile `.env` contains the correct Slack member ID.
+
+### HUD chat returns HTTP 401
+
+Verify the HUD API key matches `API_SERVER_KEY` in the JARVIS profile `.env`.
+
+### Scheduled jobs do not run
+
+Scheduled jobs are disabled by default. Check the Hermes cron configuration before assuming setup failed.
+
+### Windows command/path problems
+
+Check the effective versions and executable paths:
+
+```powershell
+node --version
+pnpm --version
+git --version
+where.exe node
+where.exe pnpm
+where.exe git
+```
+
+Node.js must be version 22 or newer.
+
+For detailed manual setup and recovery instructions, see `SETUP.md`.
+
+## Testing checklist
+
+Before releasing a change:
+
+- [ ] Install dependencies from `pnpm-lock.yaml`
+- [ ] Build `setup`
+- [ ] Run `setup` tests
+- [ ] Build `hud`
+- [ ] Run `hud` tests
+- [ ] Run HUD smoke test
+- [ ] Verify Windows command/path handling if system execution changed
+- [ ] Verify no secrets or `.env` files were committed
+- [ ] Verify installer/download source changes are pinned and reviewed
+
+## Repository map
 
 | Path | Purpose |
 | --- | --- |
-| `setup/` | The TypeScript setup wizard |
-| `hud/` | The Electron HUD |
-| `agents/` | Profile distributions for the staff |
-| `slack/` | The Jarvis Slack app manifest |
+| `setup/` | TypeScript setup wizard |
+| `hud/` | Electron HUD |
+| `agents/` | Staff/profile distributions |
+| `slack/` | Slack app manifest |
 | `playbooks/` | Integration recipes |
-| `demo/` | Zero-key demo data |
-| `examples/sample-app/` | A small Express app with a seeded bug, for Tom's first ticket |
+| `demo/` | Sample/demo data |
+| `examples/sample-app/` | Example Express application |
 
 ## License
 
-Proprietary — licensed to you, the purchaser, personally: use it in any business you own and operate, across as many instances as you like. What the license does not cover is redistribution — reselling the code, sharing copies, or deploying it for companies you don't own requires a separate agreement. Hermes Agent itself remains MIT-licensed by Nous Research.
+The JARVIS distribution is proprietary and licensed to the purchaser for use in businesses they own and operate. Redistribution, resale, or deployment for unrelated companies requires a separate agreement.
 
-I remain, as ever, ready to put the household in order.
+Hermes Agent remains licensed separately under its upstream MIT license.
