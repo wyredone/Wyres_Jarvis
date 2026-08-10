@@ -1,0 +1,7 @@
+node_modules/
+runtime/
+dist
+dist-app
+.env
+*.local.json
+.DS_Store

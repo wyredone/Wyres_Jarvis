@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: build & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack (pinned pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: corepack pnpm -r build
+
+      # Runs the win32 code paths natively on windows-latest — the project is
+      # developed on macOS, so this job is the only true Windows execution.
+      - name: Setup wizard unit tests
+        run: corepack pnpm --dir setup test
+
+      - name: HUD unit tests
+        run: corepack pnpm --dir hud test
+
+  package:
+    # Two full installer builds are expensive — run on main pushes and manual
+    # dispatch only, not on every PR.
+    if: github.event_name != 'pull_request'
+    name: package installers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac dmg --universal
+            artifact: dmg
+          - os: windows-latest
+            target: --win nsis --x64
+            artifact: nsis
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack (pinned pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: corepack pnpm -r build
+
+      - name: Build installer (unsigned)
+        run: corepack pnpm --dir hud exec electron-builder ${{ matrix.target }} --publish never
+
+      - name: Verify Windows installer architecture
+        if: matrix.os == 'windows-latest'
+        run: node hud/scripts/verify-win-artifact.mjs
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-hud-${{ matrix.artifact }}
+          path: |
+            hud/dist-app/*.dmg
+            hud/dist-app/*.exe
+          if-no-files-found: error
+          retention-days: 14

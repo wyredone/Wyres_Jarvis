@@ -1,0 +1,14 @@
+{
+  "name": "jarvis",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "wizard": "pnpm --dir setup build && node setup/dist/cli.js",
+    "hud": "pnpm --dir hud build && pnpm --dir hud exec electron dist/main.js",
+    "install-app": "pnpm --dir setup build && pnpm --dir hud build && node setup/dist/install-app-cli.js"
+  },
+  "workspaces": [
+    "setup",
+    "hud"
+  ]
+}

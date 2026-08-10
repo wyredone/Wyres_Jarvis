@@ -1,0 +1,18 @@
+{
+  "jobs": [
+    {
+      "id": "sarah-inbox",
+      "name": "triage-inbox",
+      "prompt": "Run Sarah's triage-inbox skill against the configured support inbox. Budget: keep this run under 15k tokens; stop after the current message and report partial status if the cap would be exceeded. Hermes ships cron disabled on install, so this job runs only after the owner enables cron.",
+      "skills": ["triage-inbox"],
+      "schedule": {
+        "kind": "cron",
+        "expr": "*/30 * * * *",
+        "display": "every 30 minutes"
+      },
+      "schedule_display": "every 30 minutes",
+      "enabled": false,
+      "deliver": "slack"
+    }
+  ]
+}

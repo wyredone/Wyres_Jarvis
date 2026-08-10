@@ -1,0 +1,27 @@
+# JARVIS profile config — the wizard overlays model/provider from the buyer's key interview.
+model:
+  default: anthropic/claude-sonnet-5
+
+security:
+  cron_mode: deny            # headless cron may never auto-approve dangerous commands
+
+voice:
+  silence_duration: 1.2      # seconds of silence that end a PTT recording (default 3.0 is sluggish)
+  record_key: ctrl+b
+  auto_tts: true             # speak replies aloud in voice mode without needing /voice tts each session
+
+stt:
+  enabled: true              # provider deliberately omitted so Hermes auto-detects: local faster-whisper first, then cloud keys; playbooks/voice-fast.md swaps in Parakeet
+
+group_sessions_per_user: true
+unauthorized_dm_behavior: "pair"
+
+slack:
+  require_mention: true
+
+platforms:
+  slack:
+    reply_to_mode: "first"
+    extra:
+      reply_in_thread: true
+      rich_blocks: true      # Block Kit tables for the ROAS report and brief
