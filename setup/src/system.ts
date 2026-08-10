@@ -1,8 +1,9 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { redactSecrets } from "./redact.js";
+import { assertCommandInvocationAllowed, validateExternalUrl } from "./security.js";
 import { confirm, note } from "./ui.js";
 import type { WizardContext } from "./context.js";
 
@@ -48,6 +49,8 @@ export async function runCommand(
   args: string[],
   options: RunOptions = {},
 ): Promise<CommandResult> {
+  assertCommandInvocationAllowed(ctx, command, args);
+
   if (ctx.dryRun) {
     note(ctx, `[dry-run] would run ${formatCommand(command, args)}${options.cwd ? ` in ${options.cwd}` : ""}.`);
     return { status: 0, stdout: "", stderr: "" };
@@ -94,16 +97,6 @@ export async function runCommand(
   });
 }
 
-export async function runShell(
-  ctx: WizardContext,
-  script: string,
-  options: RunOptions = {},
-): Promise<CommandResult> {
-  const shell = process.platform === "win32" ? "powershell.exe" : "bash";
-  const args = process.platform === "win32" ? ["-NoProfile", "-Command", script] : ["-lc", script];
-  return runCommand(ctx, shell, args, options);
-}
-
 /**
  * Frontends without inherited stdio cannot answer a child process that wants a
  * terminal (sudo, prompts). Offer the exact command for the buyer to run instead.
@@ -122,13 +115,10 @@ export function commandExists(
 ): boolean {
   const platform = overrides.platform ?? process.platform;
   const env = spawnEnvironment(ctx, undefined, overrides);
-  const probe = overrides.probe
-    ?? ((probeCommand: string, args: string[], probeEnv: NodeJS.ProcessEnv) =>
-      spawnSync(probeCommand, args, { env: probeEnv, stdio: "ignore" }).status);
-  if (platform === "win32") {
-    return probe("where.exe", [command], env) === 0;
-  }
-  return probe("sh", ["-c", `command -v ${shellQuote(command)} >/dev/null 2>&1`], env) === 0;
+  if (overrides.probe !== undefined) return overrides.probe(command, [], env) === 0;
+  return platform === "win32"
+    ? resolveWindowsCommand(command, env) !== undefined
+    : resolvePosixCommand(command, env) !== undefined;
 }
 
 /**
@@ -211,17 +201,18 @@ export function handoffHermesEnvironment(
 }
 
 export async function openUrl(ctx: WizardContext, url: string): Promise<void> {
+  const safeUrl = validateExternalUrl(url).toString();
   if (ctx.dryRun) {
-    note(ctx, `[dry-run] would open ${url}.`);
+    note(ctx, `[dry-run] would open ${safeUrl}.`);
     return;
   }
 
   const opener =
     process.platform === "darwin"
-      ? { command: "open", args: [url] }
+      ? { command: "open", args: [safeUrl] }
       : process.platform === "win32"
-        ? { command: "cmd", args: ["/c", "start", "", url] }
-        : { command: "xdg-open", args: [url] };
+        ? { command: "rundll32.exe", args: ["url.dll,FileProtocolHandler", safeUrl] }
+        : { command: "xdg-open", args: [safeUrl] };
   await runCommand(ctx, opener.command, opener.args, { stream: false });
 }
 
@@ -310,6 +301,30 @@ export function prepareCommand(
     args: ["/d", "/s", "/c", `"${shellCommand}"`],
     windowsVerbatimArguments: true,
   };
+}
+
+function resolvePosixCommand(command: string, env: NodeJS.ProcessEnv): string | undefined {
+  if (/[\/]/.test(command)) {
+    const candidate = path.posix.isAbsolute(command) ? command : path.posix.resolve(command);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      return undefined;
+    }
+  }
+
+  for (const entry of (env.PATH ?? "").split(path.posix.delimiter)) {
+    if (entry === "") continue;
+    const candidate = path.posix.join(entry, command);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      // Continue searching PATH.
+    }
+  }
+  return undefined;
 }
 
 function resolveWindowsCommand(
