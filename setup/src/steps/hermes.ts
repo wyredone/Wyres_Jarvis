@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { WizardError, type StepOutcome, type WizardContext } from "../context.js";
 import { pathExists } from "../fs-utils.js";
@@ -10,13 +12,14 @@ import {
   hermesExecutablePath,
   managedGitPath,
   runCommand,
-  runShell,
+  type CommandResult,
 } from "../system.js";
+import { validateExternalUrl } from "../security.js";
 import { warn } from "../ui.js";
 
 export const HERMES_VERSION = "v2026.7.1";
 export const WINDOWS_INSTALLER_URL = `https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_VERSION}/scripts/install.ps1`;
-const UNIX_INSTALL_SCRIPT = "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash";
+export const UNIX_INSTALLER_URL = `https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_VERSION}/scripts/install.sh`;
 
 interface HermesOverrides {
   platform?: NodeJS.Platform;
@@ -39,17 +42,13 @@ export async function hermes(
   if (agentDirExists || hermesInstalled) {
     notes.push("Hermes is already installed.");
   } else {
-    const invocation = platform === "win32"
-      ? windowsInstallerInvocation(
-          ctx,
-          ["powershell.exe", "pwsh"].find(commandAvailable) ?? "powershell.exe",
-        )
-      : { command: "bash", args: ["-lc", UNIX_INSTALL_SCRIPT], display: UNIX_INSTALL_SCRIPT };
-    const install = platform === "win32"
-      ? await runCommand(ctx, invocation.command, invocation.args, { stream: true })
-      : await runShell(ctx, UNIX_INSTALL_SCRIPT, { stream: true });
+    const powershell = ["powershell.exe", "pwsh"].find(commandAvailable) ?? "powershell.exe";
+    const install = await installHermesFromPinnedScript(ctx, platform, powershell);
+    const manualDisplay = platform === "win32"
+      ? `${powershell} -NoProfile -ExecutionPolicy Bypass -File <downloaded install.ps1> -Tag ${HERMES_VERSION} -NonInteractive`
+      : `bash <downloaded install.sh> --branch ${HERMES_VERSION} --non-interactive`;
     if (install.status !== 0) {
-      if (!(await confirmManualRun(ctx, invocation.display))) {
+      if (!(await confirmManualRun(ctx, manualDisplay))) {
         throw new WizardError(
           "Hermes installer did not complete.",
           "Check network access and rerun jarvis-setup; the official installer is safe to rerun.",
@@ -75,22 +74,73 @@ export async function hermes(
 
 export function windowsInstallerInvocation(
   ctx: WizardContext,
+  installerPath: string,
   powershell = "powershell.exe",
 ): { command: string; args: string[]; display: string } {
-  const script = [
-    `$installer = (Invoke-WebRequest -UseBasicParsing -Uri ${powerShellLiteral(WINDOWS_INSTALLER_URL)}).Content;`,
-    "& ([ScriptBlock]::Create([string]$installer))",
-    `-Tag ${powerShellLiteral(HERMES_VERSION)}`,
+  const args = [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    installerPath,
+    "-Tag",
+    HERMES_VERSION,
     "-NonInteractive",
-    `-HermesHome ${powerShellLiteral(ctx.hermesRoot)}`,
-    `-InstallDir ${powerShellLiteral(ctx.hermesAgentDir)}`,
-  ].join(" ");
-  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script];
+    "-HermesHome",
+    ctx.hermesRoot,
+    "-InstallDir",
+    ctx.hermesAgentDir,
+  ];
   return { command: powershell, args, display: formatCommand(powershell, args) };
 }
 
-function powerShellLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
+async function installHermesFromPinnedScript(
+  ctx: WizardContext,
+  platform: NodeJS.Platform,
+  powershell: string,
+): Promise<CommandResult> {
+  const installerUrl = platform === "win32" ? WINDOWS_INSTALLER_URL : UNIX_INSTALLER_URL;
+  validateExternalUrl(installerUrl);
+
+  if (ctx.dryRun) {
+    const placeholder = platform === "win32" ? "<downloaded install.ps1>" : "<downloaded install.sh>";
+    return platform === "win32"
+      ? runCommand(ctx, powershell, windowsInstallerInvocation(ctx, placeholder, powershell).args, { stream: true })
+      : runCommand(ctx, "bash", [placeholder, "--branch", HERMES_VERSION, "--non-interactive"], { stream: true });
+  }
+
+  const response = await fetch(installerUrl, { redirect: "follow" });
+  if (!response.ok) {
+    return {
+      status: 1,
+      stdout: "",
+      stderr: `Pinned Hermes installer download failed with HTTP ${response.status}.`,
+    };
+  }
+  validateExternalUrl(response.url);
+
+  const body = await response.text();
+  if (body.length === 0 || body.length > 2_000_000) {
+    return { status: 1, stdout: "", stderr: "Pinned Hermes installer response had an unexpected size." };
+  }
+
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "jarvis-hermes-installer-"));
+  const installerPath = path.join(tempDir, platform === "win32" ? "install.ps1" : "install.sh");
+  try {
+    await fs.writeFile(installerPath, body, { encoding: "utf8", mode: 0o700 });
+    if (platform === "win32") {
+      const invocation = windowsInstallerInvocation(ctx, installerPath, powershell);
+      return runCommand(ctx, invocation.command, invocation.args, { stream: true });
+    }
+    return runCommand(
+      ctx,
+      "bash",
+      [installerPath, "--branch", HERMES_VERSION, "--non-interactive"],
+      { stream: true },
+    );
+  } finally {
+    await fs.rm(tempDir, { force: true, recursive: true });
+  }
 }
 
 export async function pinHermes(
