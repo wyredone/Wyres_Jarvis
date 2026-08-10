@@ -4,6 +4,7 @@ import test from "node:test";
 import type { WizardContext } from "../context.js";
 import {
   HERMES_VERSION,
+  UNIX_INSTALLER_URL,
   WINDOWS_INSTALLER_URL,
   pinHermes,
   windowsInstallerInvocation,
@@ -16,23 +17,37 @@ const ctx = {
   hermesAgentDir: path.win32.join(hermesRoot, "hermes-agent"),
 } as WizardContext;
 
-test("Windows Hermes invocation uses the pinned official installer flags", () => {
-  const invocation = windowsInstallerInvocation(ctx);
-  const script = invocation.args[4] ?? "";
+test("Windows Hermes invocation executes a downloaded script file without inline PowerShell", () => {
+  const installerPath = String.raw`C:\Temp\jarvis-hermes\install.ps1`;
+  const invocation = windowsInstallerInvocation(ctx, installerPath);
 
   assert.equal(invocation.command, "powershell.exe");
-  assert.deepEqual(invocation.args.slice(0, 4), [
+  assert.deepEqual(invocation.args, [
     "-NoProfile",
     "-ExecutionPolicy",
     "Bypass",
-    "-Command",
+    "-File",
+    installerPath,
+    "-Tag",
+    HERMES_VERSION,
+    "-NonInteractive",
+    "-HermesHome",
+    hermesRoot,
+    "-InstallDir",
+    ctx.hermesAgentDir,
   ]);
-  assert.match(script, new RegExp(WINDOWS_INSTALLER_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(script, new RegExp(`-Tag '${HERMES_VERSION}'`));
-  assert.match(script, /-NonInteractive/);
-  assert.match(script, /-HermesHome 'C:\\Users\\First O''Brien\\AppData\\Local\\hermes'/);
-  assert.match(script, /-InstallDir 'C:\\Users\\First O''Brien\\AppData\\Local\\hermes\\hermes-agent'/);
-  assert.doesNotMatch(script, /-NoVenv/);
+  assert.ok(!invocation.args.includes("-Command"));
+});
+
+test("Hermes installer URLs are pinned to the supported release on raw GitHub", () => {
+  assert.equal(
+    WINDOWS_INSTALLER_URL,
+    `https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_VERSION}/scripts/install.ps1`,
+  );
+  assert.equal(
+    UNIX_INSTALLER_URL,
+    `https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_VERSION}/scripts/install.sh`,
+  );
 });
 
 test("Windows pinning runs a locked sync even when the installer already created venv", async () => {
